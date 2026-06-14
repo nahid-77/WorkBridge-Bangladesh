@@ -10,7 +10,8 @@ import {
   Calculator, 
   MessageSquare, 
   User as UserIcon,
-  LogOut
+  LogOut,
+  Map
 } from "lucide-react";
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
@@ -23,7 +24,6 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   const isEmployer = user.role === "employer";
-  const isAdmin = user.role === "admin";
 
   const navItems = [
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -31,7 +31,8 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     { href: "/dashboard/applications", label: "Applications", icon: FileText },
     { href: "/dashboard/analytics", label: "Analytics & SDG", icon: BarChart },
     { href: "/dashboard/impact", label: "Impact Calculator", icon: Calculator },
-    { href: "/dashboard/ai-counselor", label: "AI Counselor", icon: MessageSquare },
+    { href: "/dashboard/skill-roadmap", label: "AI Skill Roadmap", icon: Map, badge: "AI" },
+    { href: "/dashboard/ai-counselor", label: "AI Counselor", icon: MessageSquare, badge: "AI" },
     { href: "/dashboard/profile", label: "Profile", icon: UserIcon },
   ];
 
@@ -48,13 +49,26 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           <p className="font-semibold">{user.name}</p>
           <p className="text-sm text-muted-foreground capitalize">{user.role}</p>
         </div>
-        <nav className="flex-1 p-4 space-y-2">
+        <nav className="flex-1 p-4 space-y-1">
           {navItems.map((item) => {
             const isActive = location === item.href;
             return (
-              <Link key={item.href} href={item.href} className={`flex items-center space-x-2 p-2 rounded-md transition-colors ${isActive ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted text-muted-foreground"}`}>
-                <item.icon className="h-5 w-5" />
-                <span>{item.label}</span>
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center justify-between p-2 rounded-md transition-colors ${
+                  isActive ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted text-muted-foreground"
+                }`}
+              >
+                <div className="flex items-center space-x-2">
+                  <item.icon className="h-5 w-5" />
+                  <span>{item.label}</span>
+                </div>
+                {"badge" in item && item.badge && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                    {item.badge}
+                  </span>
+                )}
               </Link>
             );
           })}

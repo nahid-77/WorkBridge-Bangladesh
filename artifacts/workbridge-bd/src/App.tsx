@@ -16,6 +16,10 @@ import JobDetail from "@/pages/job-detail";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import FindJobs from "@/pages/find-jobs";
+import Opportunities from "@/pages/opportunities";
+import WomenEmployment from "@/pages/women-employment";
+import Freelancing from "@/pages/freelancing";
+import Overseas from "@/pages/overseas";
 
 // Dashboard Pages
 import DashboardOverview from "@/pages/dashboard/index";
@@ -25,6 +29,7 @@ import DashboardAnalytics from "@/pages/dashboard/analytics";
 import DashboardImpact from "@/pages/dashboard/impact";
 import DashboardAiCounselor from "@/pages/dashboard/ai-counselor";
 import DashboardProfile from "@/pages/dashboard/profile";
+import SkillRoadmap from "@/pages/dashboard/skill-roadmap";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -56,6 +61,18 @@ function Router() {
       <Route path="/find-jobs">
         <AppLayout><FindJobs /></AppLayout>
       </Route>
+      <Route path="/opportunities">
+        <AppLayout><Opportunities /></AppLayout>
+      </Route>
+      <Route path="/women-employment">
+        <AppLayout><WomenEmployment /></AppLayout>
+      </Route>
+      <Route path="/freelancing">
+        <AppLayout><Freelancing /></AppLayout>
+      </Route>
+      <Route path="/overseas">
+        <AppLayout><Overseas /></AppLayout>
+      </Route>
 
       {/* Dashboard Routes */}
       <Route path="/dashboard">
@@ -78,6 +95,9 @@ function Router() {
       </Route>
       <Route path="/dashboard/profile">
         <DashboardLayout><DashboardProfile /></DashboardLayout>
+      </Route>
+      <Route path="/dashboard/skill-roadmap">
+        <DashboardLayout><SkillRoadmap /></DashboardLayout>
       </Route>
 
       <Route component={NotFound} />

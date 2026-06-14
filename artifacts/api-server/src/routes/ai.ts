@@ -401,4 +401,110 @@ Return ONLY valid JSON, no markdown, no preamble:
   }
 });
 
+// ---------------------------------------------------------------------------
+// AI Skill Development Roadmap
+// ---------------------------------------------------------------------------
+
+router.post("/ai/skill-roadmap", optionalAuth, async (req, res) => {
+  const { skills, education, goal, district, months } = req.body as {
+    skills?: string;
+    education?: string;
+    goal?: string;
+    district?: string;
+    months?: string;
+  };
+
+  if (!skills || !goal) {
+    res.status(400).json({ error: "skills and goal are required" });
+    return;
+  }
+
+  const prompt = `You are an expert career development advisor specializing in the Bangladesh job market and digital economy.
+
+A Bangladeshi job seeker has provided the following profile:
+- Current skills: ${skills}
+- Education level: ${education || "Not specified"}
+- Career goal: ${goal}
+- Location/District: ${district || "Not specified"}
+- Timeline: ${months || "6 months"}
+
+Create a personalized, detailed, actionable skill development roadmap for this person to achieve their career goal within ${months || "6 months"}.
+
+The roadmap MUST be in Bangladesh context:
+- Include platforms available in Bangladesh (YouTube, Coursera, LinkedIn Learning, local platforms like 10 Minute School, Shikho, Bohubrihi)
+- Note free vs paid courses (and approximate BDT cost if paid)
+- Consider Bangladesh's job market realities (RMG sector, digital economy, overseas work, NGO sector)
+- Be realistic about the timeline and what's achievable
+
+Return ONLY valid JSON (no markdown, no explanation) in this exact format:
+{
+  "targetRole": "Specific job title the person is aiming for",
+  "summary": "2-3 sentence assessment of their current position and what the roadmap will achieve",
+  "totalDuration": "X months",
+  "currentLevel": "Beginner/Intermediate/Advanced",
+  "salaryProjection": "Expected earning range after roadmap completion",
+  "strongSkills": ["skill1", "skill2"],
+  "missingSkills": ["skill1", "skill2", "skill3"],
+  "phases": [
+    {
+      "phase": 1,
+      "title": "Foundation Phase",
+      "duration": "Month 1-2",
+      "skills": ["skill1", "skill2"],
+      "courses": [
+        { "name": "Course name", "platform": "Platform name", "cost": "Free" },
+        { "name": "Course name", "platform": "Platform name", "cost": "BDT 500" }
+      ],
+      "milestone": "Short milestone label (e.g. 'Complete first project')",
+      "outcome": "What the person will be able to do after this phase"
+    }
+  ]
+}
+
+Create 3-4 phases appropriate to the timeline. Keep it practical and Bangladesh-specific.`;
+
+  try {
+    const ai = getAiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        maxOutputTokens: 4096,
+        temperature: 0.4,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    });
+
+    let rawText = "";
+    try {
+      const cands = (response as unknown as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> }).candidates;
+      const parts = cands?.[0]?.content?.parts ?? [];
+      rawText = parts.filter((p) => !p.thought).map((p) => p.text ?? "").join("");
+    } catch { /* ignore */ }
+    if (!rawText) rawText = (response as unknown as { text?: string }).text ?? "";
+
+    let jsonText = rawText.replace(/```(?:json)?/gi, "").trim();
+    const firstBrace = jsonText.indexOf("{");
+    if (firstBrace === -1) {
+      logger.error({ rawText: rawText.slice(0, 500) }, "No JSON in skill-roadmap response");
+      res.status(500).json({ error: "AI returned an unexpected response. Please try again." });
+      return;
+    }
+    let depth = 0;
+    let closingBrace = -1;
+    for (let i = firstBrace; i < jsonText.length; i++) {
+      if (jsonText[i] === "{") depth++;
+      else if (jsonText[i] === "}") { depth--; if (depth === 0) { closingBrace = i; break; } }
+    }
+    if (closingBrace === -1) closingBrace = jsonText.lastIndexOf("}");
+    jsonText = jsonText.slice(firstBrace, closingBrace + 1);
+
+    const parsed = JSON.parse(jsonText);
+    res.json(parsed);
+  } catch (err) {
+    logger.error({ err }, "Skill roadmap error");
+    res.status(500).json({ error: "AI service error. Please try again." });
+  }
+});
+
 export default router;
