@@ -1,0 +1,1 @@
+- [WorkBridge BD project](workbridge-bd.md) — full-stack Bangladesh employment platform; JWT auth, Gemini SSE, seeded DB

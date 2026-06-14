@@ -3,20 +3,31 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: WorkBridge BD API - Employment platform supporting SDG Goal 8 in Bangladesh
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: jobs
+    description: Job listing operations
+  - name: applications
+    description: Job application operations
+  - name: users
+    description: User profile operations
+  - name: analytics
+    description: Platform analytics and SDG impact
+  - name: ai
+    description: AI Career Counselor (Gemini)
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +35,540 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Auth
+  /auth/register:
+    post:
+      operationId: registerUser
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: User registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: loginUser
+      tags: [auth]
+      summary: Login user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # Jobs
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: List all jobs
+      parameters:
+        - name: district
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobListResponse"
+    post:
+      operationId: createJob
+      tags: [jobs]
+      summary: Create a new job listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobInput"
+      responses:
+        "201":
+          description: Job created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a job by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Job details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateJob
+      tags: [jobs]
+      summary: Update a job listing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobUpdate"
+      responses:
+        "200":
+          description: Job updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+    delete:
+      operationId: deleteJob
+      tags: [jobs]
+      summary: Delete a job listing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /jobs/featured:
+    get:
+      operationId: listFeaturedJobs
+      tags: [jobs]
+      summary: Get featured/trending job listings
+      responses:
+        "200":
+          description: Featured jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+
+  /jobs/by-district:
+    get:
+      operationId: listJobsByDistrict
+      tags: [jobs]
+      summary: Get job counts grouped by district
+      responses:
+        "200":
+          description: Jobs by district
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DistrictJobCount"
+
+  /jobs/by-category:
+    get:
+      operationId: listJobsByCategory
+      tags: [jobs]
+      summary: Get job counts grouped by category
+      responses:
+        "200":
+          description: Jobs by category
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryJobCount"
+
+  # Applications
+  /applications:
+    get:
+      operationId: listApplications
+      tags: [applications]
+      summary: List applications (for current user or all if employer)
+      responses:
+        "200":
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Application"
+    post:
+      operationId: createApplication
+      tags: [applications]
+      summary: Apply for a job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationInput"
+      responses:
+        "201":
+          description: Application submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+
+  /applications/{id}:
+    get:
+      operationId: getApplication
+      tags: [applications]
+      summary: Get application details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Application details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+    patch:
+      operationId: updateApplication
+      tags: [applications]
+      summary: Update application status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationUpdate"
+      responses:
+        "200":
+          description: Application updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+
+  # Users / Profiles
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Update user profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  # Analytics & SDG Impact
+  /analytics/dashboard:
+    get:
+      operationId: getDashboardStats
+      tags: [analytics]
+      summary: Get dashboard summary statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /analytics/sdg-progress:
+    get:
+      operationId: getSdgProgress
+      tags: [analytics]
+      summary: Get SDG Goal 8 progress metrics
+      responses:
+        "200":
+          description: SDG progress data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SdgProgress"
+
+  /analytics/impact-calculator:
+    post:
+      operationId: calculateImpact
+      tags: [analytics]
+      summary: Calculate SDG impact for a user's employment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImpactInput"
+      responses:
+        "200":
+          description: Impact calculation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImpactResult"
+
+  /analytics/district-heatmap:
+    get:
+      operationId: getDistrictHeatmap
+      tags: [analytics]
+      summary: Get employment data for Bangladesh district heatmap
+      responses:
+        "200":
+          description: District employment data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DistrictEmploymentData"
+
+  /analytics/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [analytics]
+      summary: Get recent platform activity feed
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  # AI Career Counselor
+  /ai/career-advice:
+    post:
+      operationId: getCareerAdvice
+      tags: [ai]
+      summary: Get AI career advice (SSE stream)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareerAdviceInput"
+      responses:
+        "200":
+          description: SSE stream of career advice
+          content:
+            text/event-stream: {}
+
+  /ai/conversations:
+    get:
+      operationId: listAiConversations
+      tags: [ai]
+      summary: List AI career counselor conversations
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiConversation"
+    post:
+      operationId: createAiConversation
+      tags: [ai]
+      summary: Create a new AI conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiConversationInput"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiConversation"
+
+  /ai/conversations/{id}/messages:
+    get:
+      operationId: listAiMessages
+      tags: [ai]
+      summary: List messages in an AI conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiMessage"
+    post:
+      operationId: sendAiMessage
+      tags: [ai]
+      summary: Send message to AI career counselor (SSE stream)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiMessageInput"
+      responses:
+        "200":
+          description: SSE stream of AI response
+          content:
+            text/event-stream: {}
+
+  /ai/conversations/{id}:
+    delete:
+      operationId: deleteAiConversation
+      tags: [ai]
+      summary: Delete an AI conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +579,419 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    # Auth
+    RegisterInput:
+      type: object
+      required: [name, email, password, role]
+      properties:
+        name:
+          type: string
+          minLength: 2
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+        role:
+          type: string
+          enum: [jobseeker, employer, admin]
+        district:
+          type: string
+        phone:
+          type: string
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    # User
+    User:
+      type: object
+      required: [id, name, email, role, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        district:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        bio:
+          type: ["string", "null"]
+        skills:
+          type: ["string", "null"]
+        experience:
+          type: ["string", "null"]
+        education:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        district:
+          type: string
+        phone:
+          type: string
+        bio:
+          type: string
+        skills:
+          type: string
+        experience:
+          type: string
+        education:
+          type: string
+
+    # Jobs
+    Job:
+      type: object
+      required: [id, title, company, district, category, type, description, salary, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        company:
+          type: string
+        district:
+          type: string
+        category:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: ["string", "null"]
+        salary:
+          type: string
+        deadline:
+          type: ["string", "null"]
+        isFeatured:
+          type: boolean
+        applicationCount:
+          type: integer
+        postedById:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    JobInput:
+      type: object
+      required: [title, company, district, category, type, description, salary]
+      properties:
+        title:
+          type: string
+        company:
+          type: string
+        district:
+          type: string
+        category:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: string
+        salary:
+          type: string
+        deadline:
+          type: string
+        isFeatured:
+          type: boolean
+
+    JobUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        company:
+          type: string
+        district:
+          type: string
+        category:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: string
+        salary:
+          type: string
+        deadline:
+          type: string
+        isFeatured:
+          type: boolean
+
+    JobListResponse:
+      type: object
+      required: [jobs, total, page, limit]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    DistrictJobCount:
+      type: object
+      required: [district, count]
+      properties:
+        district:
+          type: string
+        count:
+          type: integer
+
+    CategoryJobCount:
+      type: object
+      required: [category, count]
+      properties:
+        category:
+          type: string
+        count:
+          type: integer
+
+    # Applications
+    Application:
+      type: object
+      required: [id, jobId, applicantId, status, createdAt]
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        applicantId:
+          type: integer
+        status:
+          type: string
+        coverLetter:
+          type: ["string", "null"]
+        jobTitle:
+          type: ["string", "null"]
+        company:
+          type: ["string", "null"]
+        applicantName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    ApplicationInput:
+      type: object
+      required: [jobId]
+      properties:
+        jobId:
+          type: integer
+        coverLetter:
+          type: string
+
+    ApplicationUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+
+    # Analytics
+    DashboardStats:
+      type: object
+      required: [totalJobs, totalUsers, totalApplications, activeEmployers, jobsThisMonth, hiredThisMonth, topDistrict, topCategory]
+      properties:
+        totalJobs:
+          type: integer
+        totalUsers:
+          type: integer
+        totalApplications:
+          type: integer
+        activeEmployers:
+          type: integer
+        jobsThisMonth:
+          type: integer
+        hiredThisMonth:
+          type: integer
+        topDistrict:
+          type: string
+        topCategory:
+          type: string
+
+    SdgProgress:
+      type: object
+      required: [totalEmployed, incomeGrowthPercent, familiesImpacted, districtsActive, goal8Score, monthlyProgress]
+      properties:
+        totalEmployed:
+          type: integer
+        incomeGrowthPercent:
+          type: number
+        familiesImpacted:
+          type: integer
+        districtsActive:
+          type: integer
+        goal8Score:
+          type: number
+        monthlyProgress:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthlyProgress"
+
+    MonthlyProgress:
+      type: object
+      required: [month, employed, applications]
+      properties:
+        month:
+          type: string
+        employed:
+          type: integer
+        applications:
+          type: integer
+
+    ImpactInput:
+      type: object
+      required: [previousIncome, currentIncome, district]
+      properties:
+        previousIncome:
+          type: number
+        currentIncome:
+          type: number
+        district:
+          type: string
+        familySize:
+          type: integer
+
+    ImpactResult:
+      type: object
+      required: [incomeGrowthPercent, monthlyIncrease, annualIncrease, familiesImpacted, sdgContributionScore, employmentCategory]
+      properties:
+        incomeGrowthPercent:
+          type: number
+        monthlyIncrease:
+          type: number
+        annualIncrease:
+          type: number
+        familiesImpacted:
+          type: integer
+        sdgContributionScore:
+          type: number
+        employmentCategory:
+          type: string
+
+    DistrictEmploymentData:
+      type: object
+      required: [district, division, employed, jobsAvailable, growthRate]
+      properties:
+        district:
+          type: string
+        division:
+          type: string
+        employed:
+          type: integer
+        jobsAvailable:
+          type: integer
+        growthRate:
+          type: number
+
+    ActivityItem:
+      type: object
+      required: [id, type, message, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        message:
+          type: string
+        district:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    # AI Counselor
+    CareerAdviceInput:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+        context:
+          type: string
+
+    AiConversation:
+      type: object
+      required: [id, title, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AiConversationInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+
+    AiMessage:
+      type: object
+      required: [id, conversationId, role, content, createdAt]
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AiMessageInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string

@@ -322,11 +322,11 @@ async function parseSuccessBody(
   }
 }
 
-export async function customFetch<T = unknown>(
-  input: RequestInfo | URL,
+export const customFetch = async <T>(
+  url: string,
   options: CustomFetchOptions = {},
-): Promise<T> {
-  input = applyBaseUrl(input);
+): Promise<T> => {
+  const input = applyBaseUrl(url);
   const { responseType = "auto", headers: headersInit, ...init } = options;
 
   const method = resolveMethod(input, init.method);
@@ -334,6 +334,8 @@ export async function customFetch<T = unknown>(
   if (init.body != null && (method === "GET" || method === "HEAD")) {
     throw new TypeError(`customFetch: ${method} requests cannot have a body.`);
   }
+
+  const token = typeof window !== 'undefined' ? localStorage.getItem('workbridge_token') : null;
 
   const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
 
@@ -349,12 +351,14 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
-  // Attach bearer token when an auth getter is configured and no
-  // Authorization header has been explicitly provided.
+  if (token && !headers.has("authorization")) {
+    headers.set("authorization", `Bearer ${token}`);
+  }
+
   if (_authTokenGetter && !headers.has("authorization")) {
-    const token = await _authTokenGetter();
-    if (token) {
-      headers.set("authorization", `Bearer ${token}`);
+    const getterToken = await _authTokenGetter();
+    if (getterToken) {
+      headers.set("authorization", `Bearer ${getterToken}`);
     }
   }
 
