@@ -15,6 +15,7 @@ import Jobs from "@/pages/jobs";
 import JobDetail from "@/pages/job-detail";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
+import FindJobs from "@/pages/find-jobs";
 
 // Dashboard Pages
 import DashboardOverview from "@/pages/dashboard/index";
@@ -51,6 +52,9 @@ function Router() {
       </Route>
       <Route path="/register">
         <AppLayout><Register /></AppLayout>
+      </Route>
+      <Route path="/find-jobs">
+        <AppLayout><FindJobs /></AppLayout>
       </Route>
 
       {/* Dashboard Routes */}

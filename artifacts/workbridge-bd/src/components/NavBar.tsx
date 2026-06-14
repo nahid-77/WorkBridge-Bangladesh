@@ -24,7 +24,15 @@ export function NavBar() {
             className="transition-colors hover:text-foreground/80 text-foreground/60"
             data-testid="link-nav-jobs"
           >
-            Find Jobs
+            Browse Jobs
+          </Link>
+          <Link
+            href="/find-jobs"
+            className="transition-colors hover:text-foreground/80 text-foreground/60 flex items-center gap-1.5"
+            data-testid="link-nav-find-jobs"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+            AI Job Finder
           </Link>
         </nav>
         <div className="flex flex-1 items-center justify-end space-x-4">

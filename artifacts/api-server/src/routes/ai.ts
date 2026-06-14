@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, aiConversationsTable, aiMessagesTable } from "@workspace/db";
+import { db, aiConversationsTable, aiMessagesTable, jobsTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import {
   CreateAiConversationBody,
@@ -11,6 +11,8 @@ import {
 import { requireAuth, optionalAuth } from "../lib/auth";
 import { GoogleGenAI } from "@google/genai";
 import { logger } from "../lib/logger";
+import multer from "multer";
+import { PDFParse } from "pdf-parse";
 
 const router: IRouter = Router();
 
@@ -196,6 +198,206 @@ router.post("/ai/career-advice", async (req, res): Promise<void> => {
     logger.error({ err }, "Career advice error");
     res.write(`data: ${JSON.stringify({ error: "AI service error", done: true })}\n\n`);
     res.end();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// AI Job Recommendations
+// ---------------------------------------------------------------------------
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype === "application/pdf" || file.originalname.endsWith(".pdf")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only PDF files are supported"));
+    }
+  },
+});
+
+router.post("/ai/recommendations", upload.single("resume"), async (req, res): Promise<void> => {
+  let profileText = "";
+
+  if (req.file) {
+    try {
+      const parser = new PDFParse({ data: req.file.buffer, verbosity: 0 });
+      await parser.load();
+      const textResult = await parser.getText();
+      profileText = textResult.text?.trim() ?? "";
+      if (!profileText) {
+        res.status(400).json({ error: "Could not extract text from the uploaded PDF. Please try a text-based PDF or use the text input mode." });
+        return;
+      }
+    } catch (err) {
+      logger.error({ err }, "PDF parse error");
+      res.status(400).json({ error: "Failed to read the PDF. Please ensure it is a valid, text-based PDF." });
+      return;
+    }
+  } else if (req.body?.profileText) {
+    profileText = String(req.body.profileText).trim();
+  }
+
+  if (!profileText || profileText.length < 20) {
+    res.status(400).json({ error: "Profile text is too short. Please provide more detail about your skills and experience." });
+    return;
+  }
+
+  // Fetch all current jobs from DB
+  const jobs = await db.select({
+    id: jobsTable.id,
+    title: jobsTable.title,
+    company: jobsTable.company,
+    district: jobsTable.district,
+    category: jobsTable.category,
+    type: jobsTable.type,
+    description: jobsTable.description,
+    requirements: jobsTable.requirements,
+    salary: jobsTable.salary,
+  }).from(jobsTable);
+
+  if (jobs.length === 0) {
+    res.status(200).json({ summary: "No jobs are currently available.", recommendations: [], topSkills: [], suggestedCategories: [] });
+    return;
+  }
+
+  const jobList = jobs.map((j) =>
+    `JOB ID: ${j.id}
+Title: ${j.title}
+Company: ${j.company}
+District: ${j.district}
+Category: ${j.category}
+Type: ${j.type}
+Salary: ${j.salary}
+Requirements: ${j.requirements ?? "Not specified"}
+Description: ${j.description.slice(0, 200)}`
+  ).join("\n\n---\n\n");
+
+  const prompt = `You are an expert job matching AI for the Bangladesh employment market. A candidate has provided their profile. You must analyze it against a list of available jobs and return a structured JSON recommendation.
+
+## Candidate Profile
+${profileText.slice(0, 3000)}
+
+## Available Jobs
+${jobList}
+
+## Instructions
+1. Analyze the candidate's skills, experience, education, location preference, and career goals.
+2. Match them against EVERY job listed above.
+3. Return the top 5 most relevant jobs, ranked by compatibility.
+4. For each job, provide a match score (0-100), a label (Excellent 85-100, Strong 70-84, Good 55-69, Fair 40-54, Low 0-39), a 2-sentence reasoning in plain English, 2-3 key strengths (why this person fits), and 1-2 gaps (what they're missing, if anything).
+5. Also extract the candidate's top skills and suggest 2-3 job categories worth exploring.
+
+## Response Format
+Return ONLY valid JSON, no markdown, no preamble:
+{
+  "summary": "2-3 sentence overall assessment of the candidate's profile and job market fit in Bangladesh",
+  "topSkills": ["skill1", "skill2", "skill3"],
+  "suggestedCategories": ["Category 1", "Category 2"],
+  "recommendations": [
+    {
+      "jobId": 1,
+      "title": "Job Title",
+      "company": "Company Name",
+      "district": "District",
+      "category": "Category",
+      "type": "full-time",
+      "salary": "BDT ...",
+      "matchScore": 88,
+      "matchLabel": "Excellent",
+      "reasoning": "Two sentences explaining why this job fits the candidate.",
+      "keyStrengths": ["strength 1", "strength 2"],
+      "gaps": ["gap 1"]
+    }
+  ]
+}`;
+
+  try {
+    const ai = getAiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        maxOutputTokens: 4096,
+        temperature: 0.3,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    });
+
+    // Extract text from all non-thought parts of the response
+    let rawText = "";
+    try {
+      const cands = (response as unknown as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> }).candidates;
+      const parts = cands?.[0]?.content?.parts ?? [];
+      rawText = parts.filter((p) => !p.thought).map((p) => p.text ?? "").join("");
+    } catch { /* ignore */ }
+    if (!rawText) rawText = (response as unknown as { text?: string }).text ?? "";
+
+    // Strip markdown fences, then walk braces to find outermost JSON object
+    let jsonText = rawText.replace(/```(?:json)?/gi, "").trim();
+    const firstBrace = jsonText.indexOf("{");
+    if (firstBrace === -1) {
+      logger.error({ rawText: rawText.slice(0, 800) }, "No JSON object in Gemini recommendations response");
+      res.status(500).json({ error: "AI returned an unexpected response. Please try again." });
+      return;
+    }
+    let depth = 0;
+    let closingBrace = -1;
+    for (let i = firstBrace; i < jsonText.length; i++) {
+      if (jsonText[i] === "{") depth++;
+      else if (jsonText[i] === "}") { depth--; if (depth === 0) { closingBrace = i; break; } }
+    }
+    if (closingBrace === -1) closingBrace = jsonText.lastIndexOf("}");
+    jsonText = jsonText.slice(firstBrace, closingBrace + 1);
+
+    let parsed: {
+      summary: string;
+      topSkills: string[];
+      suggestedCategories: string[];
+      recommendations: Array<{
+        jobId: number;
+        title: string;
+        company: string;
+        district: string;
+        category: string;
+        type: string;
+        salary: string;
+        matchScore: number;
+        matchLabel: string;
+        reasoning: string;
+        keyStrengths: string[];
+        gaps: string[];
+      }>;
+    };
+
+    try {
+      parsed = JSON.parse(jsonText);
+    } catch {
+      logger.error({ rawText: rawText.slice(0, 500) }, "Gemini returned non-JSON for recommendations");
+      res.status(500).json({ error: "AI returned an unexpected response. Please try again." });
+      return;
+    }
+
+    // Enrich recommendations with DB job data to ensure salary/type are accurate
+    const jobMap = new Map(jobs.map((j) => [j.id, j]));
+    parsed.recommendations = parsed.recommendations.map((rec) => {
+      const dbJob = jobMap.get(rec.jobId);
+      return {
+        ...rec,
+        title: dbJob?.title ?? rec.title,
+        company: dbJob?.company ?? rec.company,
+        district: dbJob?.district ?? rec.district,
+        category: dbJob?.category ?? rec.category,
+        type: dbJob?.type ?? rec.type,
+        salary: dbJob?.salary ?? rec.salary,
+      };
+    });
+
+    res.json(parsed);
+  } catch (err) {
+    logger.error({ err }, "Recommendations error");
+    res.status(500).json({ error: "AI service error. Please try again." });
   }
 });
 
