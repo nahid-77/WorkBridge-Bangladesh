@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "WorkBridge BD"
+version = "1.0.0"
+id = "artifacts/workbridge-bd"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18830
+
+[services.development]
+run = "pnpm --filter @workspace/workbridge-bd run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/workbridge-bd", "run", "build" ]
+publicDir = "artifacts/workbridge-bd/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18830"
+BASE_PATH = "/"
